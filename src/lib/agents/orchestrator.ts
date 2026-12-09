@@ -151,5 +151,5 @@ export function runOrchestration(input: EventInput, now: Date): OrchestrationRes
         : `No corrections needed. Plan v${plan.revision} verified${advisories > 0 ? ` with ${advisories} risk${advisories === 1 ? "" : "s"} for the organiser to review` : ""}.`,
   });
 
-  return { input, brief, plan, audits, issues, steps, correctionAttempts: attempts, status };
+  return { mode: "demo", approved: open === 0, input, brief, plan, audits, issues, steps, correctionAttempts: attempts, status };
 }

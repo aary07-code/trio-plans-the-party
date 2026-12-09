@@ -41,6 +41,20 @@ export const VERIFICATION: Record<
   },
 };
 
+/** In AI mode the wording follows the auditor's actual verdict. */
+function verdictText(result: OrchestrationResult): string {
+  if (result.mode === "demo") return VERIFICATION[result.status].text;
+  if (!result.approved) {
+    return `The Devil's Advocate did not approve this plan after ${result.correctionAttempts} of ${MAX_CORRECTION_ATTEMPTS} correction attempts.`;
+  }
+  if (result.status === "needs_attention") {
+    return "The Devil's Advocate approved the plan, but an automatic check of the numbers found a problem, listed below.";
+  }
+  return result.status === "verified"
+    ? "The Devil's Advocate approved the plan and raised no open points."
+    : "The Devil's Advocate approved the plan and left the points below for you to review.";
+}
+
 export function RiskTab({ result }: { result: OrchestrationResult }) {
   const v = VERIFICATION[result.status];
   const issues = [...result.issues].sort(
@@ -58,7 +72,13 @@ export function RiskTab({ result }: { result: OrchestrationResult }) {
           <div>
             <p className="text-xs tracking-widest uppercase opacity-80">Final verification status</p>
             <h3 className="mt-1 text-xl font-semibold">{v.label}</h3>
-            <p className="mt-1 text-sm text-foreground/85">{v.text}</p>
+            <p className="mt-1 text-sm text-foreground/85">{verdictText(result)}</p>
+            {result.auditSummary && (
+              <blockquote className="mt-3 border-l-2 border-current/40 pl-3 text-sm text-foreground/85">
+                <span className="block text-xs text-foreground/60">Devil's Advocate, in its own words</span>
+                {result.auditSummary}
+              </blockquote>
+            )}
             <p className="mt-3 font-mono text-xs text-foreground/70">
               Plan v{result.plan.revision} · {result.audits.length} audit{result.audits.length === 1 ? "" : "s"} ·{" "}
               {result.correctionAttempts} of {MAX_CORRECTION_ATTEMPTS} correction attempts used

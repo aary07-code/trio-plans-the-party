@@ -36,6 +36,8 @@ export interface PlannedTask {
   priority: Priority;
   owner: string;
   addedBy: AgentId;
+  /** Titles of the tasks this one waits on. Set by the AI Mastermind only. */
+  dependsOn?: string[];
 }
 
 export interface Team {
@@ -62,6 +64,9 @@ export interface BudgetCategoryBrief {
 /** Mastermind → Workhorse */
 export interface MastermindOutput {
   summary: string;
+  /** Set by the AI Mastermind only. */
+  objectives?: string[];
+  assumptions?: string[];
   priorities: string[];
   teams: Team[];
   tasks: PlannedTask[];
@@ -84,6 +89,13 @@ export interface BudgetLine {
   amount: number;
   percent: number;
   perGuest: boolean;
+  note?: string;
+}
+
+export interface ResourceNeed {
+  name: string;
+  quantity: string;
+  purpose: string;
 }
 
 export interface BudgetPlan {
@@ -114,6 +126,10 @@ export interface WorkhorseOutput {
   schedule: ScheduleItem[];
   budget: BudgetPlan;
   checklist: PlannedTask[];
+  /** Set by the AI Workhorse only. */
+  resources?: ResourceNeed[];
+  /** What the AI Workhorse says it changed in this revision. */
+  changes?: string[];
 }
 
 export type Severity = "critical" | "high" | "medium" | "low";
@@ -144,6 +160,10 @@ export interface AuditReport {
   revision: number;
   issues: AuditIssue[];
   corrections: Correction[];
+  /** The auditor's own verdict, summary and correction instructions (AI mode). */
+  approved?: boolean;
+  summary?: string;
+  instructions?: string[];
 }
 
 export type IssueStatus = "resolved" | "open" | "advisory";
@@ -168,7 +188,15 @@ export interface WorkflowStep {
 
 export type VerificationStatus = "verified" | "verified_with_warnings" | "needs_attention";
 
+/** "ai" = real model calls, "demo" = local rule-based mock. */
+export type AgentMode = "ai" | "demo";
+
 export interface OrchestrationResult {
+  mode: AgentMode;
+  /** True only when the final audit itself approved the plan. */
+  approved: boolean;
+  /** The auditor's closing summary, in its own words (AI mode). */
+  auditSummary?: string;
   input: EventInput;
   brief: MastermindOutput;
   plan: WorkhorseOutput;

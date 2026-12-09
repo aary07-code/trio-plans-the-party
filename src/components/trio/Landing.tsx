@@ -1,7 +1,7 @@
 import { ArrowRight, ClipboardList, Repeat2, ShieldCheck, Sparkles } from "lucide-react";
 import { AGENTS } from "@/lib/agents/meta";
 import { cn } from "@/lib/utils";
-import { DemoNotice } from "./Brand";
+import { ModeNotice } from "./Brand";
 
 const FLOW = [
   { Icon: ClipboardList, title: "You describe the event", text: "Type, date, budget, guests and location." },
@@ -134,7 +134,7 @@ export function Landing({ onStart }: { onStart: () => void }) {
               </li>
             ))}
           </ol>
-          <DemoNotice className="mt-7" />
+          <ModeNotice mode="ai" className="mt-7" />
           <button
             type="button"
             onClick={onStart}

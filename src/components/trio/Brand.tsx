@@ -1,4 +1,6 @@
-import { FlaskConical } from "lucide-react";
+import { FlaskConical, Sparkles } from "lucide-react";
+import { AGENT_MODEL_LABEL } from "@/lib/agents/ai/schemas";
+import type { AgentMode } from "@/lib/agents/types";
 import { cn } from "@/lib/utils";
 
 export function BrandMark({ className }: { className?: string }) {
@@ -27,22 +29,35 @@ export function Brand({ className }: { className?: string }) {
   );
 }
 
-/** Says plainly that agent output is simulated. Keep until real AI is wired in. */
-export function DemoNotice({ className }: { className?: string }) {
+/**
+ * Says plainly whether the screen shows real AI output or the rule-based demo.
+ * Every screen that shows agent output carries one.
+ */
+export function ModeNotice({ mode, className }: { mode: AgentMode; className?: string }) {
+  const ai = mode === "ai";
+  const Icon = ai ? Sparkles : FlaskConical;
   return (
     <div
       role="note"
       className={cn(
-        "flex items-start gap-2.5 rounded-xl border border-amber/25 bg-amber/5 px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground",
+        "flex items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground",
+        ai ? "border-cyan/25 bg-cyan/5" : "border-amber/25 bg-amber/5",
         className,
       )}
     >
-      <FlaskConical className="mt-0.5 size-3.5 shrink-0 text-amber" aria-hidden="true" />
-      <p>
-        <span className="font-medium text-amber">Demonstration mode.</span> The three agents run on
-        local rule-based mock logic. No AI model is connected yet, so nothing here is real AI
-        output.
-      </p>
+      <Icon className={cn("mt-0.5 size-3.5 shrink-0", ai ? "text-cyan" : "text-amber")} aria-hidden="true" />
+      {ai ? (
+        <p>
+          <span className="font-medium text-cyan">Live AI mode.</span> Each agent is a separate{" "}
+          {AGENT_MODEL_LABEL} call with its own instructions, and the verdict is the Devil's Advocate's
+          own. AI can be wrong, so check the plan before you rely on it.
+        </p>
+      ) : (
+        <p>
+          <span className="font-medium text-amber">Demonstration mode.</span> The three agents run on
+          local rule-based mock logic. No AI model is called, so nothing on this screen is AI output.
+        </p>
+      )}
     </div>
   );
 }

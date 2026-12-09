@@ -1,6 +1,7 @@
-import { ArrowLeft, Users2 } from "lucide-react";
+import { ArrowLeft, FlaskConical, Sparkles, Users2 } from "lucide-react";
 import { useId, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { EVENT_TYPES, type EventInput } from "@/lib/agents/types";
+import { AGENT_MODEL_LABEL } from "@/lib/agents/ai/schemas";
+import { EVENT_TYPES, type AgentMode, type EventInput } from "@/lib/agents/types";
 import {
   EMPTY_EVENT_FORM,
   validateEventForm,
@@ -40,12 +41,33 @@ function Field({ label, error, optional = false, className, children }: FieldPro
   );
 }
 
+const MODES = [
+  {
+    id: "ai",
+    label: "Live AI",
+    text: `Three real ${AGENT_MODEL_LABEL} agents. Takes about a minute.`,
+    Icon: Sparkles,
+    on: "border-cyan/60 bg-cyan/10",
+    icon: "text-cyan",
+  },
+  {
+    id: "demo",
+    label: "Demo",
+    text: "Instant rule-based simulation. No AI is used.",
+    Icon: FlaskConical,
+    on: "border-amber/50 bg-amber/10",
+    icon: "text-amber",
+  },
+] as const;
+
 interface EventFormProps {
+  mode: AgentMode;
+  onModeChange: (mode: AgentMode) => void;
   onSubmit: (input: EventInput) => void;
   onBack: () => void;
 }
 
-export function EventForm({ onSubmit, onBack }: EventFormProps) {
+export function EventForm({ mode, onModeChange, onSubmit, onBack }: EventFormProps) {
   const [values, setValues] = useState<EventFormValues>(EMPTY_EVENT_FORM);
   const [errors, setErrors] = useState<EventFormErrors>({});
   const minDate = useMemo(() => {
@@ -215,6 +237,35 @@ export function EventForm({ onSubmit, onBack }: EventFormProps) {
             )}
           </Field>
         </div>
+
+        <fieldset className="mt-6">
+          <legend className="mb-2 text-sm font-medium">How should the agents run?</legend>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {MODES.map((m) => (
+              <label
+                key={m.id}
+                className={cn(
+                  "flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition-colors has-focus-visible:ring-3 has-focus-visible:ring-violet/30",
+                  mode === m.id ? m.on : "border-input bg-surface/70 hover:border-foreground/25",
+                )}
+              >
+                <input
+                  type="radio"
+                  name="agent-mode"
+                  value={m.id}
+                  checked={mode === m.id}
+                  onChange={() => onModeChange(m.id)}
+                  className="sr-only"
+                />
+                <m.Icon className={cn("mt-0.5 size-4 shrink-0", m.icon)} aria-hidden="true" />
+                <span className="min-w-0">
+                  <span className="block text-sm font-medium">{m.label}</span>
+                  <span className="mt-0.5 block text-xs text-muted-foreground">{m.text}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
 
         <div className="mt-8 flex flex-col gap-4 border-t border-border pt-6 sm:flex-row sm:items-center sm:justify-between">
           <p className={cn("text-sm", errorCount > 0 ? "text-destructive" : "text-muted-foreground")}>

@@ -1,13 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ArrowRight, Plus } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { useEffect, useRef, useState } from "react";
 import { AgentWorkflow } from "@/components/trio/AgentWorkflow";
 import { Brand } from "@/components/trio/Brand";
 import { EventForm } from "@/components/trio/EventForm";
 import { Landing } from "@/components/trio/Landing";
 import { ResultsDashboard } from "@/components/trio/ResultsDashboard";
+import { auditStep, mastermindStep, workhorseStep } from "@/lib/agents/ai/agents.functions";
+import { AgentFailure, runAiOrchestration, type AgentCallers } from "@/lib/agents/ai/orchestrator";
+import type { AgentReply } from "@/lib/agents/ai/schemas";
 import { runOrchestration } from "@/lib/agents/orchestrator";
-import type { EventInput, OrchestrationResult } from "@/lib/agents/types";
+import type { AgentMode, EventInput, OrchestrationResult, WorkflowStep } from "@/lib/agents/types";
 
 const TITLE = "The Agent Trio — AI Event Planner";
 const DESCRIPTION =
@@ -31,23 +35,78 @@ export const Route = createFileRoute("/")({
 
 type View = "landing" | "form" | "running" | "results";
 
+/** One run of the three agents. Lives in local state only. */
+interface Run {
+  mode: AgentMode;
+  input: EventInput;
+  steps: WorkflowStep[];
+  pending: boolean;
+  error: string | null;
+  result: OrchestrationResult | null;
+}
+
+async function unwrap<T>(reply: Promise<AgentReply<T>>): Promise<T> {
+  const r = await reply;
+  if (!r.ok) throw new AgentFailure(r.error);
+  return r.data;
+}
+
 function Index() {
   const [view, setView] = useState<View>("landing");
-  // The current generated plan lives in local state only.
-  const [result, setResult] = useState<OrchestrationResult | null>(null);
+  const [mode, setMode] = useState<AgentMode>("ai");
+  const [run, setRun] = useState<Run | null>(null);
+  // Bumped on every start and reset, so a superseded live run cannot write into the new one.
+  const runId = useRef(0);
+  const result = run?.result ?? null;
+
+  const callMastermind = useServerFn(mastermindStep);
+  const callWorkhorse = useServerFn(workhorseStep);
+  const callAudit = useServerFn(auditStep);
 
   useEffect(() => {
     window.scrollTo({ top: 0 });
   }, [view]);
 
   const startNew = () => {
-    setResult(null);
+    runId.current += 1;
+    setRun(null);
     setView("form");
   };
 
-  const handleSubmit = (input: EventInput) => {
-    setResult(runOrchestration(input, new Date()));
+  const start = (input: EventInput, runMode: AgentMode) => {
+    const id = (runId.current += 1);
     setView("running");
+
+    if (runMode === "demo") {
+      const demo = runOrchestration(input, new Date());
+      setRun({ mode: "demo", input, steps: demo.steps, pending: false, error: null, result: demo });
+      return;
+    }
+
+    setRun({ mode: "ai", input, steps: [], pending: true, error: null, result: null });
+    const update = (change: (r: Run) => Run) =>
+      setRun((r) => (r && runId.current === id ? change(r) : r));
+    const agents: AgentCallers = {
+      mastermind: (eventInput) => unwrap(callMastermind({ data: { input: eventInput } })),
+      workhorse: (request) => unwrap(callWorkhorse({ data: request })),
+      audit: (request) => unwrap(callAudit({ data: request })),
+    };
+    runAiOrchestration(input, new Date(), agents, (step) =>
+      update((r) => ({ ...r, steps: [...r.steps, step] })),
+    ).then(
+      (aiResult) => update((r) => ({ ...r, pending: false, result: aiResult })),
+      (error: unknown) => {
+        if (!(error instanceof AgentFailure)) console.error(error);
+        update((r) => ({
+          ...r,
+          pending: false,
+          error:
+            error instanceof AgentFailure
+              ? error.message
+              : "The agents could not be reached. Check your connection and try again.",
+        }));
+      },
+    );
   };
 
   return (
@@ -94,9 +153,28 @@ function Index() {
 
       <main className="flex-1">
         {view === "landing" && <Landing onStart={() => setView("form")} />}
-        {view === "form" && <EventForm onSubmit={handleSubmit} onBack={() => setView("landing")} />}
-        {view === "running" && result && (
-          <AgentWorkflow result={result} onViewResults={() => setView("results")} />
+        {view === "form" && (
+          <EventForm
+            mode={mode}
+            onModeChange={setMode}
+            onSubmit={(input) => start(input, mode)}
+            onBack={() => setView("landing")}
+          />
+        )}
+        {view === "running" && run && (
+          <AgentWorkflow
+            // A new run starts its replay from the top.
+            key={runId.current}
+            input={run.input}
+            mode={run.mode}
+            steps={run.steps}
+            pending={run.pending}
+            error={run.error}
+            result={run.result}
+            onViewResults={() => setView("results")}
+            onRetry={() => start(run.input, "ai")}
+            onRunDemo={() => start(run.input, "demo")}
+          />
         )}
         {view === "results" && result && <ResultsDashboard result={result} onNewEvent={startNew} />}
       </main>

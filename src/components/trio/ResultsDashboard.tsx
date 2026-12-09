@@ -2,6 +2,7 @@ import * as Tabs from "@radix-ui/react-tabs";
 import {
   CalendarClock,
   CalendarDays,
+  FileJson2,
   Clock,
   ListChecks,
   MapPin,
@@ -15,7 +16,8 @@ import { useState } from "react";
 import type { OrchestrationResult } from "@/lib/agents/types";
 import { formatDate, formatINR, formatTime, parseTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { DemoNotice } from "./Brand";
+import { ModeNotice } from "./Brand";
+import { AgentOutputsTab } from "./results/AgentOutputsTab";
 import { BudgetTab } from "./results/BudgetTab";
 import { ChecklistTab } from "./results/ChecklistTab";
 import { RiskTab, VERIFICATION } from "./results/RiskTab";
@@ -26,6 +28,7 @@ const TABS = [
   { id: "budget", label: "Budget Breakdown", Icon: PieChart },
   { id: "checklist", label: "Task Checklist", Icon: ListChecks },
   { id: "risk", label: "Risk Analysis", Icon: ShieldCheck },
+  { id: "outputs", label: "Agent Outputs", Icon: FileJson2 },
 ] as const;
 
 interface ResultsDashboardProps {
@@ -37,6 +40,8 @@ export function ResultsDashboard({ result, onNewEvent }: ResultsDashboardProps) 
   const { input, plan } = result;
   const [completed, setCompleted] = useState<ReadonlySet<string>>(new Set());
   const v = VERIFICATION[result.status];
+  // The demo agents have no extra output beyond the four plan tabs.
+  const tabs = result.mode === "ai" ? TABS : TABS.filter((t) => t.id !== "outputs");
   const attention = result.issues.filter((i) => i.status !== "resolved").length;
 
   const toggle = (id: string) =>
@@ -89,14 +94,17 @@ export function ResultsDashboard({ result, onNewEvent }: ResultsDashboardProps) 
         </button>
       </div>
 
-      <DemoNotice className="mt-6" />
+      <ModeNotice mode={result.mode} className="mt-6" />
 
       <Tabs.Root defaultValue="schedule" className="mt-6">
         <Tabs.List
           aria-label="Plan sections"
-          className="glass grid grid-cols-2 gap-1 rounded-2xl p-1.5 sm:grid-cols-4"
+          className={cn(
+            "glass grid grid-cols-2 gap-1 rounded-2xl p-1.5",
+            tabs.length === 5 ? "sm:grid-cols-3 lg:grid-cols-5" : "sm:grid-cols-4",
+          )}
         >
-          {TABS.map((tab) => (
+          {tabs.map((tab) => (
             <Tabs.Trigger
               key={tab.id}
               value={tab.id}
@@ -124,6 +132,9 @@ export function ResultsDashboard({ result, onNewEvent }: ResultsDashboardProps) 
         </Tabs.Content>
         <Tabs.Content value="risk" className="animate-rise mt-6 outline-hidden">
           <RiskTab result={result} />
+        </Tabs.Content>
+        <Tabs.Content value="outputs" className="animate-rise mt-6 outline-hidden">
+          <AgentOutputsTab result={result} />
         </Tabs.Content>
       </Tabs.Root>
     </div>
