@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+
+- Agent logic lives in `src/lib/agents/` as pure functions (`runMastermind`, `runWorkhorse`, `runDevilsAdvocate`) chained by `runOrchestration`; the UI only replays the returned `steps`. Why: real AI can replace the mock by touching that folder only.
+- The whole user journey (landing, form, workflow, results) is view state in `src/routes/index.tsx`; the generated plan is local state, not persisted. Why: MVP scope set by the user.
+- Colors come from tokens in `src/styles.css` (`violet` = Mastermind, `cyan` = Workhorse, `ember` = Devil's Advocate). Why: one accent per agent across every screen.
